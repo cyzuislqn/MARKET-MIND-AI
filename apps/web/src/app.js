@@ -230,7 +230,7 @@ function simulator(){
  btn('run',icon('play',16)+(session?.target?'Продолжить':session?'Ещё '+step+' дн.':'Создать и запустить'),'primary',busy||!steps&&!session?.target?'disabled':'')+
  btn('reset',icon('rotate-ccw',16)+' Сбросить','btn',busy||!session?'disabled':'')+'</div>'+
  '<p role="status" id="progress">'+esc(progress||('Доступно '+steps+' из 30 дней. У каждой сессии есть контрольный магазин без кризиса.'))+'</p>'+
- (failure?'<p class="negative">'+esc(failure)+'</p>':'')+(session?'<small>Копия доступна до '+new Date(session.expires).toLocaleTimeString('ru-RU')+' по местному времени. Итоги открыты во всех разделах.</small>':'<small>Сессия на один час. Дни рассчитываются последовательно. Дождитесь завершения на этой вкладке.</small>'))+
+ (failure?'<p id=sim-error class="negative">'+esc(failure)+'</p>':'')+(session?'<small>Копия доступна до '+new Date(session.expires).toLocaleTimeString('ru-RU')+' по местному времени. Итоги открыты во всех разделах.</small>':'<small>Сессия на один час. Дни рассчитываются последовательно. Дождитесь завершения на этой вкладке.</small>'))+
  panel('Результат · '+periodDays+' дн.',table(['Показатель','До запуска','Эксперимент','Контроль','К контролю'],cards)+
  '<small>До запуска — предыдущие '+periodDays+' дн. Контроль — те же виртуальные даты без события. Суммы в рублях.</small>')+
  (count?graph(session.days.map(d=>({day:d.day,...aggregate([d])})))+ '<a href="#home" class="btn">Открыть аналитику эксперимента '+icon('arrow-right')+'</a>':'')

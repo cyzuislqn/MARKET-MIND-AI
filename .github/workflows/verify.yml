@@ -29,6 +29,7 @@ jobs:
           python3 -m http.server 4173 --bind 127.0.0.1 --directory dist > /dev/null 2>&1 &
           node tests/browser/check.mjs
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: screenshots
           path: dist/screens/

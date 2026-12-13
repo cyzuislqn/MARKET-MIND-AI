@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch()
 const p=await browser.newPage({viewport:{width:1536,height:1040},locale:'ru-RU',reducedMotion:'reduce'})
-p.setDefaultTimeout(75000)
+p.setDefaultTimeout(12000)
 const errors=[]
 p.on('pageerror',err=>{errors.push(err.name);console.log('Client error',err.name)})
 mkdirSync('dist/screens',{recursive:true})
@@ -17,7 +17,7 @@ const open=async key=>{
 }
 try{
  await p.goto('http://127.0.0.1:4173/')
- await p.locator('.kpi, .loading h2').first().waitFor()
+ await p.locator('.kpi, .loading h2').first().waitFor({timeout:65000})
  if(await p.locator('.loading h2').count())throw Error('Dashboard: '+(await p.locator('.loading p').innerText()).slice(0,120))
  const first=async()=> (await p.locator('.kpi b').first().innerText()).replace(/\D/g,'')
  assert.equal(await first(),'21979186')
@@ -34,7 +34,7 @@ try{
  for(const v of ['1','2','3','0'])await p.selectOption('#mode',v)
  await p.hover('.chart')
  assert.ok(await p.locator('output').first().isVisible())
- await p.click('[data-act=menu]');await p.click('[data-act=menu]')
+ await p.click('button[data-act=menu]');await p.click('button[data-act=menu]')
  const routes=['alerts','sales','finance','catalog','ads','stock','supplies','returns','competitors','ai','ideas','reports','logs','settings','sim','home']
  for(const k of routes)await open(k)
  await open('catalog')
@@ -65,16 +65,16 @@ try{
  await p.selectOption('#scenario','freight')
  await p.selectOption('#step','1')
  await p.click('[data-act=run]')
- await p.waitForFunction(()=>document.querySelector('#progress')?.textContent.includes('Готово'),null,{timeout:160000})
- await shot('simulation')
+ await p.waitForFunction(()=>document.querySelector('#progress')?.textContent.includes('Готово')||document.querySelector('#sim-error'),null,{timeout:160000})
+ assert.equal(await p.locator('#sim-error').count(),0);await shot('simulation')
  await open('home')
  assert.ok((await p.locator('time').innerText()).includes('14 декабря'))
  await open('sim');await p.click('[data-act=reset]')
- await p.waitForFunction(()=>!sessionStorage.mmKey)
+ await p.waitForFunction(()=>!sessionStorage.mmKey,null,{timeout:65000})
  await p.setViewportSize({width:390,height:844})
  for(const k of routes)await open(k)
  await shot('mobile')
- await p.click('[data-act=menu]');assert.ok(await p.locator('#root.opened').count())
+ await p.click('button[data-act=menu]');assert.ok(await p.locator('#root.opened').count())
  assert.deepEqual(errors,[])
  console.log('PASS 16 routes desktop/mobile, revenue 21979186, SKU, filters, CSV, finance, themes, simulation, reset')
 }finally{await browser.close()}
