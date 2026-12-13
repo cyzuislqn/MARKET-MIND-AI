@@ -57,7 +57,7 @@ try{
  assert.match((await dl).suggestedFilename(),/csv$/)
  await open('finance');await shot('finance')
  await p.selectOption('#fin','MC-PN-001')
- assert.equal(await p.locator('.total').count(),2)
+ assert.equal(await p.locator('main .total').count(),2)
  await p.selectOption('#fin','')
  await open('ai');await p.click('.questions button:first-child')
  assert.ok(await p.inputValue('#draft'));assert.ok(await p.isDisabled('[data-act=send]'))

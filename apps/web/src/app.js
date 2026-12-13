@@ -173,6 +173,7 @@ function finance(){
  const s=financeSKU?summary(data,a,b,financeSKU):analysis
  return '<div class="filters"><select id="fin" aria-label="Детализация">'+opt('','Компания целиком',financeSKU)+data.catalog.map(p=>opt(p.sku,p.sku+' · '+p.name,financeSKU)).join('')+'</select></div>'+pair(graph(s.series,0,!!financeSKU),donut(s.current),'wide')+pnl(s,financeSKU)
 }
+dialog.addEventListener?.('close',()=>{if(!dialog.open)dialog.replaceChildren()})
 function product(sku){
  const p=analysis.items.find(p=>p.sku===sku),s=summary(data,a,b,sku)
  dialog.innerHTML='<div class="dialogtop"><div><small>'+p.sku+' · '+esc(p.category)+'</small><h2>'+esc(p.name)+'</h2></div>'+ib('close','x','Закрыть')+'</div>'+
