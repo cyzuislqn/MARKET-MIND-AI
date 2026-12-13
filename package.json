@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "generate": "node scripts/catalog.mjs"
+    "generate": "node scripts/catalog.mjs",
+    "build": "node scripts/build.mjs"
   }
 }

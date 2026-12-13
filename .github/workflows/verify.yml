@@ -19,3 +19,33 @@ jobs:
           node-version: 24
       - run: node --test
       - run: node tests/http.mjs
+      - run: node scripts/build.mjs
+      - run: npm install --no-save --ignore-scripts --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Browser checks
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory dist > /dev/null 2>&1 &
+          node tests/browser/check.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: dist/screens/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - id: deployment
+        uses: actions/deploy-pages@v4
