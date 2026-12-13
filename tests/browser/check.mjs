@@ -5,7 +5,7 @@ const browser=await chromium.launch()
 const p=await browser.newPage({viewport:{width:1536,height:1040},locale:'ru-RU',reducedMotion:'reduce'})
 p.setDefaultTimeout(75000)
 const errors=[]
-p.on('pageerror',err=>errors.push(err.name))
+p.on('pageerror',err=>{errors.push(err.name);console.log('Client error',err.name)})
 mkdirSync('dist/screens',{recursive:true})
 const shot=async n=>p.screenshot({path:'dist/screens/'+n+'.png'})
 const open=async key=>{
@@ -17,7 +17,8 @@ const open=async key=>{
 }
 try{
  await p.goto('http://127.0.0.1:4173/')
- await p.locator('.kpi').first().waitFor()
+ await p.locator('.kpi, .loading h2').first().waitFor()
+ if(await p.locator('.loading h2').count())throw Error('Dashboard: '+(await p.locator('.loading p').innerText()).slice(0,120))
  const first=async()=> (await p.locator('.kpi b').first().innerText()).replace(/\D/g,'')
  assert.equal(await first(),'21979186')
  await shot('dashboard')

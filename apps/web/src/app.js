@@ -1,5 +1,5 @@
 import icons from './icons.js'
-import {normalize,aggregate,summary,shift,range,span,csv} from './model.js'
+import {ratio,normalize,aggregate,summary,shift,range,span,csv} from './model.js'
 const $=s=>document.querySelector(s)
 const root=$('#root'),dialog=$('#detail')
 const esc=v=>String(v??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))
