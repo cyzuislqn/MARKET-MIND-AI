@@ -2,7 +2,9 @@ begin;
 do $$
 declare x jsonb; rev numeric; op_profit numeric;
 begin
- if has_function_privilege('anon','public.mira_web(text,text,uuid,uuid,text,int)','EXECUTE') or
+ if has_function_privilege('anon','mira.web_control(uuid,date)','EXECUTE') or
+ has_function_privilege('authenticated','mira.web_control(uuid,date)','EXECUTE') or
+ has_function_privilege('anon','public.mira_web(text,text,uuid,uuid,text,int)','EXECUTE') or
  has_function_privilege('authenticated','public.mira_web(text,text,uuid,uuid,text,int)','EXECUTE')
  then raise exception 'Unexpected web grant'; end if;
  x:=public.mira_web('main',repeat('1',64));

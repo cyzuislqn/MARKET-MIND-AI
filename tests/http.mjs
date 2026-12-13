@@ -31,6 +31,14 @@ try {
  assert.equal(one.days[0].rows.length,150)
  assert.equal(one.control.length,1)
  assert.equal(two.days.length,0)
+ // Exercise report generation on fresh worlds before autovacuum has seen them.
+ for(let day=2;day<=7;day++)for(const op of ['step','control'])await post({op,day},a)
+ const week=await post({op:'data'},a)
+ assert.equal(week.days.length,7)
+ assert.deepEqual(week.days.map(d=>d.day),week.control.map(d=>d.day))
+ assert.equal(new Set(week.days.map(d=>d.day)).size,7)
+ assert.ok(week.days.every(d=>d.rows.length===150))
+ assert.equal((await post({op:'data'},b)).days.length,0)
  await post({op:'reset'},a)
  await post({op:'data'},a,410)
  a=null

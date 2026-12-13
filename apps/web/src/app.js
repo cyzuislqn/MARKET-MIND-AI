@@ -7,7 +7,7 @@ const icon=(id,size=18)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 2
 const btn=(a,t,cl='',attrs='')=>'<button class="'+cl+'" data-act="'+a+'" '+attrs+'>'+t+'</button>'
 const ib=(a,i,t)=>btn(a,icon(i),'square','aria-label="'+t+'" title="'+t+'"')
 const date=(v,full=false)=>new Date(v+'T00:00:00Z').toLocaleDateString('ru-RU',{timeZone:'UTC',day:'numeric',month:full?'long':'short',...(full?{year:'numeric'}:{})}).replace(' г.','')
-const num=(n,p=0)=>n==null||!Number.isFinite(+n)?'—':Number(n).toLocaleString('ru-RU',{maximumFractionDigits:p})
+const num=(n,p=0)=>n==null||!Number.isFinite(+n)?'—':Number(n).toLocaleString('ru-RU',{maximumFractionDigits:p}).replace(/^-0$/,'0')
 const rub=(v,p=0)=>v==null?'—':num(v,p)+' ₽'
 const pct=n=>n==null?'—':num(n*100,2)+'%'
 const fmt=(k,n)=>n==null?'—':['margin','adShare','ctr'].includes(k)?pct(n):['orders','bought','returned','cancelled','shipped','stock','clicks','shows','paid','lost'].includes(k)?num(n):k==='left'?num(n,1):k==='roas'?num(n,2)+'×':rub(n)
@@ -228,7 +228,7 @@ function simulator(){
  return panel('Параметры эксперимента','<p>Старт после '+date(base.anchor,true)+' · Основной магазин не меняется.</p>'+
  '<div class="filters"><select id="scenario" aria-label="Сценарий" '+(session||busy?'disabled':'')+'>'+Object.entries(scenarios).map(([v,t])=>opt(v,t,scenario)).join('')+'</select>'+
  '<select aria-label="Шаг" id="step" '+(busy||session?.target?'disabled':'')+'>'+[1,7,30].map(n=>'<option value="'+n+'" '+(n>steps?'disabled ':'')+(n===step?'selected':'')+'>'+n+(n===1?' день':' дней')+'</option>').join('')+'</select>'+
- btn('run',icon('play',16)+(session?.target?'Продолжить':session?'Ещё '+step+' дн.':'Создать и запустить'),'primary',busy||!steps&&!session?.target?'disabled':'')+
+ btn('run',icon('play',16)+(session?.target?'Продолжить':!steps?'Лимит 30 дней':session?'Ещё '+step+' дн.':'Создать и запустить'),'primary',busy||!steps&&!session?.target?'disabled':'')+
  btn('reset',icon('rotate-ccw',16)+' Сбросить','btn',busy||!session?'disabled':'')+'</div>'+
  '<p role="status" id="progress">'+esc(progress||('Доступно '+steps+' из 30 дней. У каждой сессии есть контрольный магазин без кризиса.'))+'</p>'+
  (failure?'<p id=sim-error class="negative">'+esc(failure)+'</p>':'')+(session?'<small>Копия доступна до '+new Date(session.expires).toLocaleTimeString('ru-RU')+' по местному времени. Итоги открыты во всех разделах.</small>':'<small>Сессия на один час. Дни рассчитываются последовательно. Дождитесь завершения на этой вкладке.</small>'))+
@@ -265,7 +265,7 @@ async function request(op,extra={},retry=true){
  if(!r.ok)throw Object.assign(Error(({400:'Проверьте параметры.',401:'Сессия не найдена.',409:'Порядок дней нарушен. Обновите страницу.',410:'Сессия истекла. Открыта основная история.',429:'Лимит экспериментов или запросов. Попробуйте позже.'})[r.status]||'Сервис временно недоступен.'),{status:r.status})
  return await r.json()
  }catch(err){
- if(retry&&['step','control'].includes(op)&&(!err.status||err.status>=500)){
+ if(retry&&['step','control','data','main'].includes(op)&&(!err.status||err.status>=500)){
   await new Promise(resolve=>setTimeout(resolve,1400));return request(op,extra,false)
  }
  if(!err.status)throw Error('Не удалось связаться с сервером. Проверьте соединение и повторите запрос.')
@@ -280,6 +280,7 @@ async function sync(){
  const r=await request('data')
  session={...r,days:normalize(r.days),target:Number(sessionStorage.mmTarget)||0}
  scenario=sessionStorage.mmScenario||'normal'
+ if(session.target&&session.days.length===session.target&&session.control.length===session.target){session.target=0;sessionStorage.removeItem('mmTarget')}
  if(session.days.length+step>30)step=1
  applyData()
 }
@@ -303,6 +304,7 @@ async function run(reset=false){
  await request(op,{day})
  }
  }
+ progress='Обновляем аналитику…';if($('#progress'))$('#progress').textContent=progress
  await sync()
  session.target=0;sessionStorage.removeItem('mmTarget')
  progress='Готово · '+date(last,true);notice('Аналитика обновлена')
