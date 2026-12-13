@@ -1,0 +1,13 @@
+{
+  "name": "market-mind-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "scripts": {
+    "test": "node --test",
+    "generate": "node scripts/catalog.mjs"
+  }
+}
