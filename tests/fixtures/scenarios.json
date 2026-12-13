@@ -1,0 +1,150 @@
+{
+  "from": "2026-12-14",
+  "to": "2026-12-20",
+  "synthetic": true,
+  "results": [
+    {
+      "code": "normal",
+      "name": "Обычная неделя",
+      "orders": "13737",
+      "revenue": "5311780.55",
+      "profit": "817382.51",
+      "spend": "153526.22",
+      "refunds": "247645.29",
+      "missed": "0",
+      "capital": "4449512"
+    },
+    {
+      "code": "ad_crisis",
+      "name": "Рекламный кризис",
+      "orders": "12070",
+      "revenue": "4842561.15",
+      "profit": "626758.33",
+      "spend": "254444.86",
+      "refunds": "242966.26",
+      "missed": "0",
+      "capital": "4721594"
+    },
+    {
+      "code": "surge",
+      "name": "Всплеск спроса",
+      "orders": "23245",
+      "revenue": "7929483.25",
+      "profit": "1296965.91",
+      "spend": "153526.22",
+      "refunds": "266469.21",
+      "missed": "5",
+      "capital": "3062447"
+    },
+    {
+      "code": "shortage",
+      "name": "Дефицит",
+      "orders": "11072",
+      "revenue": "4445854.17",
+      "profit": "627013.61",
+      "spend": "153526.22",
+      "refunds": "238960.96",
+      "missed": "2665",
+      "capital": "4946677"
+    },
+    {
+      "code": "excess",
+      "name": "Избыточный запас",
+      "orders": "13737",
+      "revenue": "5311780.55",
+      "profit": "780245.72",
+      "spend": "153526.22",
+      "refunds": "247645.29",
+      "missed": "0",
+      "capital": "14980388"
+    },
+    {
+      "code": "cost",
+      "name": "Рост себестоимости",
+      "orders": "13737",
+      "revenue": "5311780.55",
+      "profit": "272457.36",
+      "spend": "153526.22",
+      "refunds": "247645.29",
+      "missed": "0",
+      "capital": "6006841.20"
+    },
+    {
+      "code": "freight",
+      "name": "Рост логистики",
+      "orders": "13737",
+      "revenue": "5311780.55",
+      "profit": "306523.31",
+      "spend": "153526.22",
+      "refunds": "247645.29",
+      "missed": "0",
+      "capital": "4449512.00"
+    },
+    {
+      "code": "delay",
+      "name": "Задержка поставок",
+      "orders": "13444",
+      "revenue": "5298192.85",
+      "profit": "834971.26",
+      "spend": "153170.57",
+      "refunds": "247645.29",
+      "missed": "289",
+      "capital": "2361237.00"
+    },
+    {
+      "code": "returns",
+      "name": "Рост возвратов",
+      "orders": "13737",
+      "revenue": "5167691.69",
+      "profit": "746786.43",
+      "spend": "153526.22",
+      "refunds": "391734.15",
+      "missed": "0",
+      "capital": "4509153.00"
+    },
+    {
+      "code": "conversion",
+      "name": "Падение конверсии",
+      "orders": "7132",
+      "revenue": "3495291.49",
+      "profit": "481251.34",
+      "spend": "153526.22",
+      "refunds": "231087.10",
+      "missed": "0",
+      "capital": "5517463.00"
+    },
+    {
+      "code": "war",
+      "name": "Ценовая война",
+      "orders": "17276",
+      "revenue": "5144238.22",
+      "profit": "70770.32",
+      "spend": "153526.22",
+      "refunds": "243781.17",
+      "missed": "0",
+      "capital": "3949162.00"
+    },
+    {
+      "code": "slump",
+      "name": "Сезонный спад",
+      "orders": "8684",
+      "revenue": "3944890.12",
+      "profit": "568160.44",
+      "spend": "153526.22",
+      "refunds": "235923.36",
+      "missed": "0",
+      "capital": "5279270.00"
+    },
+    {
+      "code": "campaign",
+      "name": "Слабая кампания",
+      "orders": "13663",
+      "revenue": "5285378.80",
+      "profit": "809918.93",
+      "spend": "153526.22",
+      "refunds": "247645.29",
+      "missed": "0",
+      "capital": "4462961.00"
+    }
+  ]
+}
