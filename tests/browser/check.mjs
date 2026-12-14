@@ -39,6 +39,12 @@ try{
    const access=await live.request.get(url+'src/access.js',{timeout:9000})
    const recovery=access.ok()&&(await access.text()).includes('Задайте пароль')
    console.log('HOST_CHECK',origin,response.status(),{login,privateUI,recovery})
+   if(origin==='market-mind-ai.pages.dev' && login && recovery){
+    await live.goto('about:blank')
+    await live.goto(url+'#type=invite&access_token=invalid',{timeout:15000})
+    await live.locator('#login input[name=repeat]').waitFor({timeout:8000})
+    console.log('INVITE_CHECK',origin,new URL(live.url()).hash==='')
+   }
   }catch(err){console.log('HOST_CHECK',origin,'inconclusive',err.name)}
   finally{await live.close()}
  }
