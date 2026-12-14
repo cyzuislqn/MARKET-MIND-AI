@@ -60,6 +60,14 @@ Deno.serve(async req=>{
   }
   if(await (await db('mira_owner',{u,s})).json()!==true)throw fail(403)
   if(session)return send(200,{access:jwt,refresh:session.refresh_token,expires:session.expires_at})
+  if(op==='password'){
+   if(typeof body.password!=='string'||body.password.length<12||body.password.length>128||Object.keys(body).length!==2)throw fail(400)
+   const change=await fetch(url+'/auth/v1/user',{method:'PUT',headers:{apikey:anon,Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify({password:body.password}),signal:AbortSignal.timeout(12000)})
+   await change.body?.cancel()
+   if(!change.ok)throw fail(change.status===422?400:change.status===429?429:401)
+   await auth('logout?scope=global',jwt,{}).catch(()=>{})
+   return send(200,{ok:true})
+  }
   if(op==='logout'){await auth('logout?scope=local',jwt,{});return send(200,{ok:true})}
   const schema:Record<string,string[]>={main:[],create:['choice'],trial:['rec','confirm','horizon'],step:['day'],control:['day'],data:[],reset:[],list:[],thread:['cid'],edit:['cid','title','pin'],delete:['cid'],decisions:[],status:['rec','status','comment'],ask:['question','period','cid']}
   if(!Object.hasOwn(schema,op)||Object.keys(body).some(k=>k!=='op'&&!schema[op].includes(k)))throw fail(400)

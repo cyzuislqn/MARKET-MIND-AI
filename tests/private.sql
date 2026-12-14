@@ -1,9 +1,10 @@
--- Run only against an isolated test database with no owner.
+-- Run before invitation. Temporary test records are isolated and rolled back.
 begin;
 do $$ declare u uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); x uuid:=gen_random_uuid(); y uuid:=gen_random_uuid();rid uuid:=gen_random_uuid();cid uuid;rec uuid; a jsonb;j jsonb;
 begin
 begin insert into auth.users(id,email) values(gen_random_uuid(),'other@example.invalid');raise exception 'allowed';exception when raise_exception then if sqlerrm<>'registration disabled' then raise;end if;end;
-insert into mira.owner_access(email_hash) values(sha256(convert_to('test@example.invalid','UTF8')));
+update mira.owner_access set email_hash=sha256(convert_to('test@example.invalid','UTF8')) where uid is null;
+if not found then raise exception 'test requires unlinked owner';end if;
 insert into auth.users(id,email,email_confirmed_at) values(u,'test@example.invalid',now());
 insert into auth.sessions(id,user_id,created_at,updated_at) values(s,u,now(),now());
 if public.mira_owner(u,gen_random_uuid()) or not public.mira_owner(u,s) then raise exception 'auth';end if;
@@ -14,9 +15,17 @@ perform public.mira_private(u,s,'meter',a||'{"tokens":10}'::jsonb);
 perform public.mira_private(u,s,'call',a||'{"detail":{}}'::jsonb);
 perform public.mira_private(u,s,'finish',a||'{"elapsed":50,"state":"done","answer":"test","summary":"ok","ideas":[{"action":{"kind":"price","target":"MC-DC-001","value":-10}}]}'::jsonb);
 perform public.mira_private(u,s,'list');
-perform public.mira_private(u,s,'thread',a);
+j:=public.mira_private(u,s,'thread',a);
+if jsonb_array_length(j#>'{runs,0,messages}') is distinct from 2 or jsonb_array_length(j#>'{runs,0,calls}') is distinct from 1 then raise exception 'thread';end if;
+begin perform public.mira_private(u,s,'thread',a,x,y); raise exception 'scope leak';exception when sqlstate 'PT410' then null;end;
+perform public.mira_private(u,s,'begin',jsonb_build_object('rid',gen_random_uuid(),'question','second','period','{}'));
+if jsonb_array_length(public.mira_private(u,s,'list')->'threads')<>2 then raise exception 'separation';end if;
 rec:=(public.mira_private(u,s,'decisions')->0->>'id')::uuid;
+j:=(select to_jsonb(sum(operating_profit)) from mira.daily_financials);
+perform public.mira_private(u,s,'status',jsonb_build_object('rec',rec,'status','Отклонена'));
+if public.mira_private(u,s,'decisions')#>>'{0,status}' is distinct from 'Отклонена' then raise exception 'decline';end if;
 perform public.mira_private(u,s,'status',jsonb_build_object('rec',rec,'status','Одобрена'));
+if public.mira_private(u,s,'decisions')#>>'{0,status}' is distinct from 'Одобрена' or j is distinct from (select to_jsonb(sum(operating_profit)) from mira.daily_financials) then raise exception 'approval';end if;
 perform public.mira_private(u,s,'trial',jsonb_build_object('rec',rec,'horizon',7,'confirm',true),x,y);
 perform public.mira_private(u,s,'step','{"day":1}',x,y);
 perform public.mira_private(u,s,'control','{"day":1}',x,y);
@@ -27,4 +36,5 @@ perform public.mira_private(u,s,'reset','{}',x,y);
 perform public.mira_private(u,s,'delete',a);
 if exists(select from mira.ai_runs where id=rid) then raise exception 'delete'; end if;
 end $$;
+select 'passed' status;
 rollback;

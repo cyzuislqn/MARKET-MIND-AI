@@ -51,7 +51,11 @@ export async function request(op,extra={},onEvent,retry=true){
  }
 }
 export function enter(start){
- if(read())return start()
+ const params=new URLSearchParams(location.hash.slice(1))
+ const setup=['invite','recovery'].includes(params.get('type'))&&params.get('access_token')
+ const invalid=params.has('error')||params.has('access_token')&&!setup
+ if(setup||invalid)history.replaceState(null,'',location.pathname)
+ if(!setup&&!invalid&&read())return start()
  const root=document.querySelector('#root')
  document.title='Вход · Market Mind AI'
  root.innerHTML=`<div class="gate"><section><div class="wordmark"><img src="src/mark.svg" alt=""> MARKET MIND AI</div>
@@ -63,6 +67,28 @@ export function enter(start){
  <label>Пароль<input type="password" maxlength="256" name="password" required autocomplete="current-password" placeholder="Введите пароль"></label>
  <button class="primary">Войти</button><p role="alert"></p><small>Публичная регистрация закрыта</small></form></div></div>`
  const form=document.querySelector('#login')
+ if(invalid)form.querySelector('[role=alert]').textContent='Ссылка недействительна или истекла. Запросите новое письмо в Supabase.'
+ if(setup){
+  form.innerHTML='<span class="over">ДОСТУП ВЛАДЕЛЬЦА</span><h1>Задайте пароль</h1><p>Используйте не менее 12 символов.</p><label>Новый пароль<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label>Повторите пароль<input name="repeat" type="password" required autocomplete="new-password"></label><button class="primary">Сохранить пароль</button><p role="alert"></p>'
+  form.onsubmit=async e=>{
+   e.preventDefault();e.stopPropagation()
+   const msg=form.querySelector('[role=alert]'),b=form.querySelector('button')
+   if(form.password.value!==form.repeat.value){msg.textContent='Пароли не совпадают.';return}
+   b.disabled=true
+   try{
+    const response=await post({op:'password',password:form.password.value},setup)
+    if(!response.ok)throw error(response.status)
+    form.reset()
+    localStorage.removeItem('mmSession')
+    form.innerHTML='<h1>Пароль сохранён</h1><p>Войдите с новым паролем.</p><button type="button" class="primary">Ко входу</button>'
+    form.querySelector('button').onclick=()=>clear()
+   }catch(err){
+    form.reset();b.disabled=false
+    msg.textContent=err.status===400?'Выберите другой пароль.':'Не удалось сохранить пароль. Проверьте сеть и срок действия ссылки.'
+   }
+  }
+  return
+ }
  form.onsubmit=async e=>{
  e.preventDefault();e.stopPropagation()
  const button=form.querySelector('button');button.disabled=true;button.textContent='Проверяем доступ…'
