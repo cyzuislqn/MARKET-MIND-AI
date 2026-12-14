@@ -1,3 +1,4 @@
+import {enter,logout,request} from './access.js'
 import icons from './icons.js'
 import {ratio,normalize,aggregate,summary,shift,range,span,csv} from './model.js'
 const $=s=>document.querySelector(s)
@@ -37,7 +38,7 @@ const metrics={
  shipped:['Отгружено','Фактические отгрузки в штуках.'],
  ctr:['CTR','Клики / рекламные показы.'],cpc:['CPC','Расход / клики.'],cpa:['CPA','Расход / рекламные заказы.'],roas:['ROAS','Атрибутированная выручка / расход.'],clicks:['Клики','Переходы по рекламе.'],stock:['Остаток, шт.','Товар на конец выбранного периода.'],lost:['Упущено заказов','Спрос сверх доступного остатка.']}
 const cols=[['sku','Артикул'],['name','Товар'],['category','Категория'],['price','Цена'],['cost','Себестоимость'],['orders','Заказы'],['revenue','Выручка'],['contribution','Марж. прибыль'],['margin','Маржа, %'],['ads','Реклама'],['adShare','ДРР, %'],['stock','Остаток'],['left','Запас, дней']]
-let base,data,session,analysis,first,last,a,b,period='30',compare=true,page='home',scenario='normal',step=7,busy=false,progress='',failure='',chartMode=0,financeSKU='',draft='',aiHistory=[]
+let base,data,session,analysis,first,last,a,b,period='30',compare=true,page='home',scenario='normal',step=7,busy=false,progress='',failure='',chartMode=0,financeSKU='',draft=''
 let filter='',category='',sort='revenue',direction=-1,index=0,visible=cols.map(c=>c[0]),collapsed=localStorage.mmCollapse==='1'
 let theme=localStorage.mmTheme||'light'
 document.documentElement.dataset.theme=theme
@@ -46,7 +47,7 @@ function nav(){
  return '<aside><div class="brand"><img src="src/mark.svg" alt=""><b>MARKET<br>MIND AI</b></div>'+groups.map(([group,...g])=>'<section><h4>'+group+'</h4>'+g.map(([key,i,t])=>'<a href="#'+key+'" title="'+t+'" class="'+(page===key?'active':'')+'">'+icon(i)+'<span>'+t+'</span></a>').join('')+'</section>').join('')+'</aside>'
 }
 function head(){
- return '<header>'+ib('menu','panel-left','Меню')+'<strong>'+icon('briefcase-business')+'MIRA Creative</strong><span class="oz">OZON</span><div class="spacer"></div><a class="demo" href="#sim"><i></i>'+(session?'Эксперимент':'Демо')+'</a><time>'+date(last,true)+'</time>'+ib('theme',theme==='dark'?'sun':'moon','Сменить тему')+ib('alerts','bell','Уведомления')+'</header>'
+ return '<header>'+ib('menu','panel-left','Меню')+'<strong>'+icon('briefcase-business')+'MIRA Creative</strong><span class="oz">OZON</span><div class="spacer"></div><a class="demo" href="#sim"><i></i>'+(session?'Эксперимент':'Основной')+'</a><time>'+date(last,true)+'</time>'+ib('theme',theme==='dark'?'sun':'moon','Сменить тему')+ib('alerts','bell','Уведомления')+btn('logout','Выйти','btn')+'</header>'
 }
 function controls(){
  let p=span(a,b)
@@ -145,7 +146,7 @@ function home(){
  ranking('Лидеры по прибыли',top.filter(p=>p.contribution>0).slice(0,5),'<a href="#catalog">Весь ассортимент '+icon('arrow-right',16)+'</a>')+
  pair(panel('Выручка по категориям',bars(cats)),signals())+
  ranking('Убыточные товары',top.reverse().filter(p=>p.contribution<0).slice(0,5))+
- risks()+panel('Последние рекомендации',empty('ИИ-аналитик ещё не подключён.'))
+ risks()+panel('Последние рекомендации',ideas.length?ideas.slice(0,3).map(i=>'<a class="strip" href="#ideas">'+esc(i.details.title)+'</a>').join(''):empty('Пока нет рекомендаций.'))
 }
 function filtered(){
  return sortBy(analysis.items.filter(p=>(!category||p.category===category)&&[p.name,p.sku,p.category].join(' ').toLowerCase().includes(filter.toLowerCase().trim())),sort,direction)
@@ -206,20 +207,98 @@ function other(){
  if(page==='returns')return kpis(['refunds','returned','cancelled','bought','revenue'])+panel('По товарам',table(['Товар','Возвраты, шт.','Сумма','Обратная логистика'],sortBy(items,'refunds').map(p=>'<tr data-sku="'+p.sku+'">'+td(cellName(p))+td(num(p.returned))+td(rub(p.refunds))+td(rub(p.reverse))+'</tr>')))
  if(page==='settings')return panel('Оформление',btn('theme',icon(theme==='dark'?'sun':'moon')+' Переключить тему','btn')+'<p>Данные MIRA Creative синтетические. Все суммы в рублях. База обновляется после запуска эксперимента.</p>')
  if(page==='ai')return ai()
+ if(page==='ideas')return ideasView()
+ if(page==='logs')return panel('Инструменты выбранного диалога',runs.flatMap(r=>r.calls||[]).map(explain).join('')||empty('Выберите диалог в разделе ИИ-аналитика.'))
  return panel(pages.find(x=>x[0]===page)[2],empty(page==='competitors'?'В разработке. Данные сторонних продавцов не опубликованы.':'В разработке. ИИ-аналитик ещё не подключён.'))
 }
+const prompts=['Проведи полный аудит бизнеса','Почему упала прибыль?','Найди убыточные товары','Проверь эффективность рекламы','Какие товары необходимо закупить?','Где мы теряем деньги?','Какие товары являются точками роста?','Сформируй план действий на неделю','Сравни текущий месяц с предыдущим','Подготовь отчёт для собственника']
+let aiState={},threads=[],cid=null,runs=[],ideas=[],working=false,stage='',live=[],query='',aiError='',generation=0
+const states=['Новая','На рассмотрении','Одобрена','Отклонена','В работе','Выполнена']
+const act=(k,t,id='',cls='btn')=>btn(k,t,cls,'data-id="'+esc(id)+'"')
+const pretty=v=>'<pre>'+esc(JSON.stringify(v,null,2))+'</pre>'
+const explain=d=>'<details><summary>'+esc(d.label)+'</summary>'+pretty(d.args)+pretty(d.result)+'</details>'
+const rich=t=>esc(t).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')
+function evidence(d){
+ const rows=d.result.data
+ if(!rows||typeof rows!=='object')return ''
+ if(d.name==='get_daily_metrics'&&rows.length&&rows.every(r=>Number.isFinite(r.profit)))return graph(rows)
+ const list=Array.isArray(rows)?rows:[rows]
+ if(!list.length)return ''
+ const labels={day:'Дата',sku:'Артикул',category:'Категория',campaign:'Кампания',orders:'Заказы',revenue:'Выручка',contribution:'Марж. прибыль',profit:'Опер. прибыль',ads:'Реклама',stock:'Остаток',returned:'Возвраты',roas:'ROAS',lost:'Потери, шт.',gross:'Реализация',refunds:'Возвраты, ₽',cogs:'Себестоимость',fee:'Комиссия',margin:'Маржа'}
+ const keys=Object.keys(labels).filter(k=>list[0][k]!=null).slice(0,7)
+ if(!keys.length)return ''
+ return table(keys.map(k=>labels[k]),list.map(row=>'<tr>'+keys.map(k=>td(row[k]==null?'—':typeof row[k]==='number'?esc(fmt(k,row[k])):esc(row[k]))).join('')+'</tr>'))+
+ list.filter(r=>r.sku&&analysis.items.some(i=>i.sku===r.sku)).slice(0,4).map(r=>'<button class="btn" data-sku="'+esc(r.sku)+'">'+esc(r.sku)+' · '+esc(analysis.items.find(i=>i.sku===r.sku).name)+'</button>').join('')
+}
+function threadList(){
+ return threads.filter(t=>t.title.toLowerCase().includes(query.toLowerCase())).map(t=>'<div class="thread '+(t.id===cid?'chosen':'')+'">'+act('thread',(t.pinned?'Закреплён · ':'')+esc(t.title),t.id,'threadname')+'<details><summary>Действия</summary>'+act('pin',t.pinned?'Открепить':'Закрепить',t.id)+act('rename','Изменить название',t.id)+act('remove','Удалить',t.id)+'</details></div>').join('')||empty('Диалогов нет')
+}
 function ai(){
- const prompts=['Почему упала прибыль?','Какие товары сейчас убыточны?','На какие товары необходимо оформить поставку?','Какие рекламные кампании неэффективны?','Сформируй управленческий отчёт за неделю']
- const messages=aiHistory.map(m=>panel(esc(m.question),'<p>'+esc(m.answer)+'</p>'+ (m.series?.length?graph(m.series):'')+
- (m.table?table(m.table.columns.map(esc),m.table.rows.map(row=>'<tr>'+row.map(x=>td(esc(x))).join('')+'</tr>')):'')+
- (m.skus??[]).map(k=>analysis.items.find(p=>p.sku===k)).filter(Boolean).map(cellName).join('')+
- '<details><summary>Вызовы инструментов</summary>'+m.tools.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>'+
- (m.recommendations??[]).map(r=>'<p>'+esc(r.text)+'</p>'+btn('approve','Одобрить','btn','disabled')+btn('reject','Отклонить','btn','disabled')).join(''))).join('')
- return '<div class="ai">'+panel('История диалогов',aiHistory.length?aiHistory.map(m=>'<p>'+esc(m.question)+'</p>').join(''):empty('Диалогов пока нет'))+
- panel('ИИ-аналитик',messages+'<div class="aiintro">'+icon('sparkles',38)+'<h2>ИИ ещё не подключён</h2><p>Можно подготовить вопрос. Отправка и рекомендации пока недоступны.</p></div><div class="questions">'+prompts.map((t,i)=>btn('prompt',t,'btn','data-index="'+i+'"')).join('')+'</div><div class="composer"><textarea id="draft" placeholder="Напишите вопрос о бизнесе">'+esc(draft)+'</textarea>'+btn('send',icon('send'),'primary','disabled aria-label="Отправка недоступна"')+'</div>')+'</div>'
+ const lastRun=runs.at(-1),usage=aiState.usage
+ const trace=working?live:lastRun?.calls||[]
+ const messages=runs.map(r=>'<section class="turn"><small>'+esc(r.period?.from)+' — '+esc(r.period?.to)+'</small>'+(r.messages||[]).map(m=>'<div class="'+m.role+'">'+rich(m.text)+'</div>').join('')+(r.status!=='done'?'<small>Ответ не завершён</small>':'')+(r.calls||[]).map(d=>evidence(d)+explain(d)).join('')+ideas.filter(i=>i.run===r.id).map(i=>'<a class="strip" href="#ideas">'+esc(i.details.title)+' →</a>').join('')+'</section>').join('')
+ return '<div class="workspace">'+panel('Диалоги',act('new','+ Новый диалог')+'<input type="search" id="findChat" placeholder="Поиск по названию" value="'+esc(query)+'"><div id="threadList">'+threadList()+'</div>')+
+ '<article class="panel chat">'+(messages||'<div class="aiintro">'+icon('sparkles',38)+'<h2>Что разберём сегодня?</h2><p>Выберите период и задайте вопрос о бизнесе.</p></div><div class="questions">'+prompts.map(t=>btn('prompt',esc(t),'btn')).join('')+'</div>')+
+ '<div class="composebox"><small id="live" role="status">'+esc(stage)+'</small><p class="negative">'+esc(aiError)+'</p><div class="composer"><textarea id="draft" maxlength="2000" rows="3" placeholder="Задайте вопрос об аналитике…" '+(working?'disabled':'')+'>'+esc(draft)+'</textarea>'+btn('send',icon('send')+' Отправить','primary',working||!aiState.ready?'disabled':'')+'</div><small>'+(aiState.ready?esc(aiState.model)+' · Ответы проверяйте по источникам.':'Gemini не подключён. Отправка отключена.')+'</small></div></article>'+
+ panel('Контекст','<b>MIRA Creative</b><p>'+date(a)+' — '+date(b,true)+'<br>Сегодня · '+date(last,true)+'<br>'+(session?'Эксперимент · '+session.days.length+' дн.':'Основной магазин')+'</p><a href="#finance">Финансы</a> · <a href="#catalog">Ассортимент</a><p>Источники · продажи, расходы, реклама, склад</p><h2>Вызовы</h2><div id="trace">'+(trace.map(explain).join('')||empty('Нет вызовов'))+'</div>'+(lastRun?'<small>'+num(lastRun.duration/1000,1)+' с · '+num(lastRun.tokens)+' токенов</small>':'')+'<p>Сегодня · '+(usage?.requests||0)+' запросов к модели</p>')+'</div>'
+}
+function ideasView(){
+ return (aiError?'<p>'+esc(aiError)+'</p>':'')+(ideas.map(i=>{
+ const v=i.details,t=v.action,id=i.id
+ const type={price:'Цена, %',budget:'Бюджет, %',pause:'Остановка кампании',supply:'Поставка, шт.',review:'Ручная проверка'}[t.kind]
+ return panel(esc(v.title),'<small>'+esc(v.category)+' · '+esc(i.period.from)+' — '+esc(i.period.to)+' · '+new Date(i.created).toLocaleDateString('ru-RU')+'</small><p>'+esc(v.problem)+'</p><b>'+esc(v.proposal)+'</b><p>'+esc(type)+' · '+esc(t.target)+(t.value?' · '+num(t.value):'')+'</p><p>Гипотеза · '+esc(v.hypothesis)+'<br>Допущения · '+esc(v.assumptions)+'<br>Риски · '+esc(v.risks)+'</p>'+explain(v.evidence)+'<p>Финансовый эффект оценивается только по результатам эксперимента.</p><div class="filters"><select id="state'+id+'">'+states.map(s=>opt(s,s,i.status)).join('')+'</select><input id="note'+id+'" maxlength="1000" placeholder="Комментарий" value="'+esc(i.comment||'')+'">'+act('save','Сохранить',id)+act('accept','Одобрить',id)+act('reject','Отклонить',id)+(t.kind==='review'?'':'<select id="horizon'+id+'">'+[7,14,30].map(n=>opt(n,n+' дней',7)).join('')+'</select>'+act('trial','Проверить в симуляторе',id,'primary'))+'</div>'+(i.trials||[]).map(t=>trialView(t.result,t.days)).join(''),esc(v.priority)+' · '+esc(i.status))
+ }).join('')||panel('Решения',empty('Рекомендаций пока нет. Одобрение не меняет параметры магазина.')))
+}
+function trialView(values,h){
+ if(!values)return ''
+ const [x,y]=values
+ return '<h3>Модельная оценка · '+h+' дн.</h3>'+table(['Показатель','Решение','Контроль','Изменение'],Object.entries({revenue:'Выручка',profit:'Прибыль',orders:'Заказы',ads:'Реклама',margin:'Маржинальность',stock:'Остатки',missed:'Упущенные заказы',refunds:'Возвраты'}).map(([k,t])=>{
+ const f=n=>k==='missed'?num(n):fmt(k,n)
+ return '<tr>'+td(t)+td(f(x[k]))+td(f(y[k]))+td(x[k]==null||y[k]==null?'—':k==='margin'?num((x[k]-y[k])*100,2)+' п.п.':f(x[k]-y[k]))+'</tr>'
+ }).join(''))+'<small>Оценка на виртуальных данных. Изменения остатков, возвратов и упущенных заказов показывают побочные эффекты.</small>'
+}
+async function loadAI(){
+ const version=++generation
+ try{
+ const [info,all,thread]=await Promise.all([request('list'),request('decisions'),cid?request('thread',{cid}):null])
+ if(version!==generation)return
+ aiState=info;threads=info.threads;ideas=all;runs=thread?.runs||[]
+ }catch(e){aiError=e.message}
+ if(data&&!working)render()
+}
+async function assistantAction(k,id){
+ if(working||busy)return
+ aiError='';stage=''
+ try{
+ if(k==='new'||k==='thread'){cid=id||null;runs=[];draft=''}
+ if(k==='remove'){if(!confirm('Удалить диалог, вызовы и связанные рекомендации?'))return;await request('delete',{cid:id});if(cid===id)cid=null}
+ if(k==='rename'){const title=prompt('Новое название')?.trim();if(title)await request('edit',{cid:id,title})}
+ if(k==='pin')await request('edit',{cid:id,pin:!threads.find(t=>t.id===id).pinned})
+ if(['save','accept','reject'].includes(k))await request('status',{rec:id,status:k==='save'?$('#state'+id).value:k==='accept'?'Одобрена':'Отклонена',comment:$('#note'+id).value})
+ if(k==='trial'){
+ if(session)return notice('Сначала сбросьте текущий эксперимент в симуляторе.')
+ const horizon=+$('#horizon'+id).value,action=ideas.find(i=>i.id===id).details.action
+ if(!confirm('Применить решение «'+ideas.find(i=>i.id===id).details.title+'» для '+action.target+' только к новой копии основного магазина на '+horizon+' дн.?'))return
+ step=horizon;scenario='normal';location.hash='sim';await run(false,{rec:id,horizon,confirm:true});return
+ }
+ if(k==='send'){
+ if(!draft.trim()||!aiState.ready)return
+ working=true;live=[];stage='Запрос отправлен';render()
+ await request('ask',{question:draft.trim(),cid,period:{from:a,to:b}},event=>{
+ if(event.cid)cid=event.cid
+ if(event.stage)stage=event.stage
+ if(event.detail)live.push(event.detail)
+ if($('#live'))$('#live').textContent=stage
+ if($('#trace'))$('#trace').innerHTML=live.map(explain).join('')
+ if(event.done){draft='';stage='Ответ получен'}
+ })
+ }
+ }catch(e){aiError=e.message;stage='';notice(e.message)}
+ finally{working=false}
+ await loadAI()
 }
 function simulator(){
- const count=session?.days?.length||0,control=session?.control??[],steps=30-count
+ const count=session?.days?.length||0,control=session?.control??[],steps=(session?.horizon||30)-count
  const periodDays=count||step
  const before=aggregate(base.days.slice(-periodDays))
  const after=count?aggregate(session.days):null
@@ -227,12 +306,12 @@ function simulator(){
  const cards=['orders','revenue','profit','ads'].map(k=>'<tr>'+td(metrics[k][0])+td(fmt(k,before[k]))+td(fmt(k,after?.[k]))+td(count&&control.length===count?fmt(k,sum(k)):'—')+td(count&&control.length===count?fmt(k,after[k]-sum(k)):'—')+'</tr>')
  return panel('Параметры эксперимента','<p>Старт после '+date(base.anchor,true)+' · Основной магазин не меняется.</p>'+
  '<div class="filters"><select id="scenario" aria-label="Сценарий" '+(session||busy?'disabled':'')+'>'+Object.entries(scenarios).map(([v,t])=>opt(v,t,scenario)).join('')+'</select>'+
- '<select aria-label="Шаг" id="step" '+(busy||session?.target?'disabled':'')+'>'+[1,7,30].map(n=>'<option value="'+n+'" '+(n>steps?'disabled ':'')+(n===step?'selected':'')+'>'+n+(n===1?' день':' дней')+'</option>').join('')+'</select>'+
- btn('run',icon('play',16)+(session?.target?'Продолжить':!steps?'Лимит 30 дней':session?'Ещё '+step+' дн.':'Создать и запустить'),'primary',busy||!steps&&!session?.target?'disabled':'')+
+ '<select aria-label="Шаг" id="step" '+(busy||session?.target?'disabled':'')+'>'+(session?.horizon?[session.horizon]:[1,7,30]).map(n=>'<option value="'+n+'" '+(n>steps?'disabled ':'')+(n===step?'selected':'')+'>'+n+(n===1?' день':' дней')+'</option>').join('')+'</select>'+
+ btn('run',icon('play',16)+(session?.target?'Продолжить':!steps?'Завершено':session?'Ещё '+step+' дн.':'Создать и запустить'),'primary',busy||!steps&&!session?.target?'disabled':'')+
  btn('reset',icon('rotate-ccw',16)+' Сбросить','btn',busy||!session?'disabled':'')+'</div>'+
- '<p role="status" id="progress">'+esc(progress||('Доступно '+steps+' из 30 дней. У каждой сессии есть контрольный магазин без кризиса.'))+'</p>'+
+ '<p role="status" id="progress">'+esc(progress||('Доступно '+steps+' из '+(session?.horizon||30)+' дней. У каждой сессии есть контрольный магазин без кризиса.'))+'</p>'+
  (failure?'<p id=sim-error class="negative">'+esc(failure)+'</p>':'')+(session?'<small>Копия доступна до '+new Date(session.expires).toLocaleTimeString('ru-RU')+' по местному времени. Итоги открыты во всех разделах.</small>':'<small>Сессия на один час. Дни рассчитываются последовательно. Дождитесь завершения на этой вкладке.</small>'))+
- panel('Результат · '+periodDays+' дн.',table(['Показатель','До запуска','Эксперимент','Контроль','К контролю'],cards)+
+ (session?.trial?trialView(session.trial,session.horizon):'')+panel('Результат · '+periodDays+' дн.',table(['Показатель','До запуска','Эксперимент','Контроль','К контролю'],cards)+
  '<small>До запуска — предыдущие '+periodDays+' дн. Контроль — те же виртуальные даты без события. Суммы в рублях.</small>')+
  (count?graph(session.days.map(d=>({day:d.day,...aggregate([d])})))+ '<a href="#home" class="btn">Открыть аналитику эксперимента '+icon('arrow-right')+'</a>':'')
 }
@@ -241,14 +320,14 @@ function render(){
  const label=page==='home'?'Обзор бизнеса':pages.find(p=>p[0]===page)[2]
  const content=page==='home'?home():page==='finance'?finance():page==='catalog'?catalog():page==='sim'?simulator():other()
  root.className=collapsed?'collapsed':''
- root.innerHTML=nav()+'<div class="veil" data-act="menu"></div><main>'+head()+'<div class="content"><div class="heading"><h1>'+label+'</h1>'+(!['settings','sim','ai','ideas','reports','logs','competitors'].includes(page)?controls():'')+'</div>'+
- (session&&page!=='sim'?'<a class="strip" href="#sim">Демо · '+esc(scenarios[scenario])+' · '+session.days.length+' дн. '+esc(progress)+' '+icon('arrow-right',16)+'</a>':'')+content+'</div></main>'
+ root.innerHTML=nav()+'<div class="veil" data-act="menu"></div><main>'+head()+'<div class="content"><div class="heading"><h1>'+label+'</h1>'+(!['settings','sim','ideas','reports','logs','competitors'].includes(page)?controls():'')+'</div>'+
+ (session&&page!=='sim'?'<a class="strip" href="#sim">Копия · '+esc(session.horizon?'Проверка решения':scenarios[scenario])+' · '+session.days.length+' дн. '+esc(progress)+' '+icon('arrow-right',16)+'</a>':'')+content+'</div></main>'
  document.title=label+' · Market Mind AI'
 }
 function route(){
  const key=location.hash.slice(1)
  page=pages.some(p=>p[0]===key)?key:'home'
- if(data){render();window.scrollTo(0,0)}
+ if(data){render();window.scrollTo(0,0);if(!working&&['ai','ideas','home','logs'].includes(page))loadAI()}
 }
 function applyData(){
  const more=session?.days??[]
@@ -257,20 +336,6 @@ function applyData(){
  first=data.days[0].day;last=data.days.at(-1).day
  setPeriod('30')
  if(more.length){period='custom';a=more[0].day;b=last}
-}
-async function request(op,extra={},retry=true){
- try{
- const auth=sessionStorage.getItem('mmKey')
- const r=await fetch('https://wrdvynxqeixkksalhfnm.supabase.co/functions/v1/mira-api',{method:'POST',headers:{'Content-Type':'application/json',...(auth&&!['main','create'].includes(op)?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify({op,...extra}),signal:AbortSignal.timeout(55000)})
- if(!r.ok)throw Object.assign(Error(({400:'Проверьте параметры.',401:'Сессия не найдена.',409:'Порядок дней нарушен. Обновите страницу.',410:'Сессия истекла. Открыта основная история.',429:'Лимит экспериментов или запросов. Попробуйте позже.'})[r.status]||'Сервис временно недоступен.'),{status:r.status})
- return await r.json()
- }catch(err){
- if(retry&&['step','control','data','main'].includes(op)&&(!err.status||err.status>=500)){
-  await new Promise(resolve=>setTimeout(resolve,1400));return request(op,extra,false)
- }
- if(!err.status)throw Error('Не удалось связаться с сервером. Проверьте соединение и повторите запрос.')
- throw err
- }
 }
 function forget(){
  for(const key of ['mmKey','mmScenario','mmTarget'])sessionStorage.removeItem(key)
@@ -281,18 +346,18 @@ async function sync(){
  session={...r,days:normalize(r.days),target:Number(sessionStorage.mmTarget)||0}
  scenario=sessionStorage.mmScenario||'normal'
  if(session.target&&session.days.length===session.target&&session.control.length===session.target){session.target=0;sessionStorage.removeItem('mmTarget')}
- if(session.days.length+step>30)step=1
+ if(session.horizon)step=session.horizon;else if(session.days.length+step>30)step=1
  applyData()
 }
-async function run(reset=false){
- if(busy)return
+async function run(reset=false,trial=null){
+ if(busy||working)return
  busy=true;failure='';progress=reset?'Удаляем копии…':'Подготовка сессии…';render()
  try{
  if(reset){await request('reset');forget();return}
  if(!session){
-  const created=await request('create',{choice:scenario})
+  const created=trial?await request('trial',trial):await request('create',{choice:scenario})
   sessionStorage.mmKey=created.token;sessionStorage.mmScenario=scenario
-  session={days:[],control:[],expires:created.expires}
+  session={days:[],control:[],expires:created.expires,horizon:trial?.horizon}
  }
  const target=session.target||session.days.length+step
  sessionStorage.mmTarget=String(target);session.target=target
@@ -312,7 +377,7 @@ async function run(reset=false){
  failure=e.message;progress=''
  if([401,410].includes(e.status))forget()
  else if(session&&!reset){try{await sync()}catch{}}
- }finally{busy=false;render()}
+ }finally{busy=false;cid=null;runs=[];draft='';render();loadAI()}
 }
 async function start(){
  try{
@@ -328,17 +393,20 @@ function custom(){
  dialog.showModal()
 }
 document.addEventListener('submit',e=>{
+ if(e.target.id!=='dates')return
  e.preventDefault();const f=new FormData(e.target)
  if(f.get('from')>f.get('to')){e.target.querySelector('[name=to]').setCustomValidity('Конец периода раньше начала');e.target.reportValidity();return}
  a=f.get('from');b=f.get('to');period='custom';index=0;dialog.close();render()
 })
 document.addEventListener('input',e=>{
+ if(e.target.id==='findChat'){query=e.target.value;$('#threadList').innerHTML=threadList()}
  if(e.target.id==='filter'){filter=e.target.value;index=0;$('#grid').innerHTML=grid()}
  if(e.target.id==='draft')draft=e.target.value
  if(e.target.type==='date')e.target.form.querySelector('[name=to]').setCustomValidity('')
 })
 document.addEventListener('change',e=>{
  const el=e.target,v=el.value
+ if(working&&el.id==='period'){el.value=period;return}
  if(el.id==='period'){
  if(v==='custom'){el.value=period;custom();return}
  setPeriod(v)
@@ -360,6 +428,8 @@ document.addEventListener('click',e=>{
  if(el.dataset.sku){product(el.dataset.sku);return}
  if(el.dataset.sort){direction=sort===el.dataset.sort?-direction:-1;sort=el.dataset.sort;index=0;$('#grid').innerHTML=grid();return}
  switch(el.dataset.act){
+ case 'logout':logout();break
+ case 'new':case 'thread':case 'pin':case 'rename':case 'remove':case 'save':case 'accept':case 'reject':case 'trial':case 'send':assistantAction(el.dataset.act,el.dataset.id);break
  case 'menu':if(innerWidth<=900)root.classList.toggle('opened');else{collapsed=!collapsed;localStorage.mmCollapse=collapsed?'1':'0';root.classList.toggle('collapsed',collapsed)}break
  case 'alerts':location.hash='alerts';break
  case 'theme':theme=theme==='dark'?'light':'dark';localStorage.mmTheme=theme;document.documentElement.dataset.theme=theme;render();break
@@ -394,4 +464,4 @@ function tooltip(e){
 document.addEventListener('pointerover',tooltip);document.addEventListener('focusin',tooltip)
 document.addEventListener('scroll',()=>$('#tip').style.display='none',true)
 window.addEventListener('hashchange',route)
-start()
+enter(start)

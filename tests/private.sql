@@ -1,0 +1,30 @@
+-- Run only against an isolated test database with no owner.
+begin;
+do $$ declare u uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); x uuid:=gen_random_uuid(); y uuid:=gen_random_uuid();rid uuid:=gen_random_uuid();cid uuid;rec uuid; a jsonb;j jsonb;
+begin
+begin insert into auth.users(id,email) values(gen_random_uuid(),'other@example.invalid');raise exception 'allowed';exception when raise_exception then if sqlerrm<>'registration disabled' then raise;end if;end;
+insert into mira.owner_access(email_hash) values(sha256(convert_to('test@example.invalid','UTF8')));
+insert into auth.users(id,email,email_confirmed_at) values(u,'test@example.invalid',now());
+insert into auth.sessions(id,user_id,created_at,updated_at) values(s,u,now(),now());
+if public.mira_owner(u,gen_random_uuid()) or not public.mira_owner(u,s) then raise exception 'auth';end if;
+cid:=(public.mira_private(u,s,'begin',jsonb_build_object('rid',rid,'question','test','period','{}'))#>>'{}')::uuid;
+a:=jsonb_build_object('rid',rid,'cid',cid);
+perform public.mira_private(u,s,'reserve',a);
+perform public.mira_private(u,s,'meter',a||'{"tokens":10}'::jsonb);
+perform public.mira_private(u,s,'call',a||'{"detail":{}}'::jsonb);
+perform public.mira_private(u,s,'finish',a||'{"elapsed":50,"state":"done","answer":"test","summary":"ok","ideas":[{"action":{"kind":"price","target":"MC-DC-001","value":-10}}]}'::jsonb);
+perform public.mira_private(u,s,'list');
+perform public.mira_private(u,s,'thread',a);
+rec:=(public.mira_private(u,s,'decisions')->0->>'id')::uuid;
+perform public.mira_private(u,s,'status',jsonb_build_object('rec',rec,'status','Одобрена'));
+perform public.mira_private(u,s,'trial',jsonb_build_object('rec',rec,'horizon',7,'confirm',true),x,y);
+perform public.mira_private(u,s,'step','{"day":1}',x,y);
+perform public.mira_private(u,s,'control','{"day":1}',x,y);
+update mira.ai_evaluations set horizon=1 where decision=rec;
+j:=public.mira_private(u,s,'data','{}',x,y);
+if jsonb_array_length(j->'trial') is distinct from 2 then raise exception 'trial';end if;
+perform public.mira_private(u,s,'reset','{}',x,y);
+perform public.mira_private(u,s,'delete',a);
+if exists(select from mira.ai_runs where id=rid) then raise exception 'delete'; end if;
+end $$;
+rollback;

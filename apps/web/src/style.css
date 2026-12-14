@@ -26,3 +26,25 @@ dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border
 @media(max-width:900px){main{margin:0}aside{transform:translateX(-100%);width:245px}.opened aside{transform:none}.opened .veil{position:fixed;inset:0;background:#0b0b235e;z-index:4}.ai{grid-template-columns:1fr}.tools{width:100%}header{padding:0 15px;gap:8px}.kpis{gap:9px}}
 @media(max-width:640px){.content{padding:15px 12px 40px;gap:12px}.panel{padding:14px 12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi:last-child:nth-child(3n+1){grid-column:auto}.kpi{padding:11px}.kpi label{font-size:11.5px;letter-spacing:-.01em}.kpi b{font-size:clamp(16px,4.6vw,22px)}.kpi>div{font-size:10.5px;gap:3px}.kpi small{display:none}header{padding:8px 10px;gap:6px;flex-wrap:wrap;height:auto}header strong{font-size:14px;gap:5px}header strong svg{display:none}header time{order:6;width:100%;border:0;padding:0 10px;font-size:12px;color:var(--sub)}.oz{font-size:9px}.demo{font-size:11px;gap:4px}.square{width:29px;height:29px}.tools{gap:5px}.compare{width:100%;margin:5px 0 0}.donut{width:148px}.donut b{font-size:12px}.legend{gap:10px;font-size:11px}.plot text{font-size:17px}.chart{margin:10px 0}.paneltop select{max-width:100%}.donutwrap{gap:15px}.breakdown{min-width:100%}.filters select,.filters .search{width:100%;max-width:100%}.popover{right:auto;left:0}.filters{gap:8px}.paneltop{margin-bottom:11px}.pair{gap:12px}dialog{padding:12px}.ai{display:block}.ai>article{margin-bottom:12px}td,th{padding:9px;font-size:12px}.product{white-space:normal;min-width:140px}.list .product{min-width:0}h2{font-size:16px}.picker select{max-width:128px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.gate{position:fixed;inset:0;display:grid;grid-template-columns:46% 1fr;overflow:auto;background:var(--panel)}
+.gate section{background:#171631;color:white;display:flex;flex-direction:column;justify-content:space-between;padding:8vh 6vw}
+.gate section small{color:#c1bde4}.wordmark{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:.04em}
+.wordmark img{width:37px}.pitch h1{font-size:clamp(44px,5vw,84px);line-height:1.04;margin:22px 0}
+.pitch span{color:#ae97ff}.pitch p{color:#cdcbe2;font-size:16px}.pitch svg{width:100%;margin-top:42px}
+.gate>div{display:grid;place-items:center;padding:32px}.gate form{width:min(360px,100%);display:flex;flex-direction:column}
+.over,.pitch>span{font-size:11px;letter-spacing:.14em;font-weight:650}.over{color:var(--accent);margin-bottom:15px}
+.gate label{display:grid;gap:7px;margin-top:18px;font-weight:550}.gate input,.gate button{min-height:45px;font-size:15px}
+.gate button{justify-content:center;margin-top:26px}.gate [role=alert]{color:var(--red)}.gate form small{text-align:center}
+.workspace{display:grid;grid-template-columns:214px minmax(0,1fr) 230px;gap:14px;align-items:start}
+.workspace>*{min-width:0;overflow-wrap:anywhere}.workspace input{width:100%;margin:12px 0}
+.workspace details,.turn{border-top:1px solid var(--line);padding:10px 0}
+.workspace summary,details>summary{display:block;cursor:pointer;color:var(--accent);font-size:12px;white-space:normal}
+.thread{padding:9px 5px;border-bottom:1px solid var(--line)}.chosen,.user{background:var(--soft);border-radius:8px}
+.threadname{border:0;background:none;color:var(--ink);text-align:left;overflow-wrap:anywhere;width:100%;padding:5px}
+.turn{line-height:1.65}.user{margin:12px 0 12px auto;width:fit-content;padding:10px 15px}.model{margin-bottom:12px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;font:12px/1.5 monospace;background:var(--bg);padding:12px}
+.chat .questions button{white-space:normal;text-align:left}.chat .composer textarea{min-width:140px}.chat .composer{margin:8px 0}.chat .aiintro{padding:24px 4px 10px}
+.composebox{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}.chat .panel{margin:10px 0}.chat .scroll{max-width:100%}
+@media(max-width:1250px){.workspace{grid-template-columns:195px minmax(0,1fr)}.workspace>:last-child{grid-column:1/-1}}
+@media(max-width:760px){.workspace,.gate{grid-template-columns:minmax(0,1fr)}.gate{grid-template-rows:auto 1fr}.gate section{padding:20px}.pitch,.gate section small,header .oz{display:none}.gate>div{padding:24px}header{gap:6px;flex-wrap:wrap;height:auto;min-height:64px}header strong{font-size:12px}.workspace .panel{padding:12px}#threadList{max-height:170px;overflow:auto}}
