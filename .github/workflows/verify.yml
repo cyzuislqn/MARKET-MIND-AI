@@ -33,6 +33,16 @@ jobs:
         with:
           name: screenshots
           path: dist/screens/
+      - name: Package clean Cloudflare Direct Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: MARKET-MIND-Cloudflare
+          path: |
+            dist/index.html
+            dist/LICENSE-Lucide.txt
+            dist/src/
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/
