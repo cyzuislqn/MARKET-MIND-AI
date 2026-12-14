@@ -27,5 +27,20 @@ try{
   assert.equal(await page.evaluate(()=>localStorage.getItem('mmSession')),null)
  }
  assert.deepEqual(errors,[])
+ // External hosting is updated independently. Record version drift separately.
+ for(const url of ['https://market-mind-ai.pages.dev/','https://cyzuislqn.github.io/MARKET-MIND-AI/']){
+  const live=await browser.newPage()
+  const origin=new URL(url).hostname
+  try{
+   const response=await live.goto(url+'#ai',{timeout:15000})
+   await live.locator('#login,main,.loading h2').first().waitFor({timeout:8000})
+   const login=await live.locator('#login').isVisible()
+   const privateUI=await live.locator('main,aside,table,#draft').count()
+   const access=await live.request.get(url+'src/access.js',{timeout:9000})
+   const recovery=access.ok()&&(await access.text()).includes('Задайте пароль')
+   console.log('HOST_CHECK',origin,response.status(),{login,privateUI,recovery})
+  }catch(err){console.log('HOST_CHECK',origin,'inconclusive',err.name)}
+  finally{await live.close()}
+ }
  console.log('Private routes display login only at both sizes')
 }finally{await browser.close()}
