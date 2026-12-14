@@ -6,7 +6,7 @@ count(*) filter(where cost>=price or demand<=0 or reorder_units<demand*lead_days
 (select count(distinct sku) from mira.campaign_products) covered,
 (select count(*) from pg_tables where schemaname='mira') tables,
 (select count(*) from pg_tables where schemaname='mira' and not rowsecurity) no_rls,
-(select count(*) from pg_tables t cross join (values('anon'),('authenticated')) r(role_name) where schemaname='mira' and (has_table_privilege(role_name,'mira.'||tablename,'INSERT,UPDATE,DELETE,TRUNCATE') or (tablename not in ('products','categories') and has_table_privilege(role_name,'mira.'||tablename,'SELECT')))) unsafe_grants
+(select count(*) from pg_tables t cross join (values('anon'),('authenticated')) r(role_name) where schemaname='mira' and (has_table_privilege(role_name,'mira.'||tablename,'INSERT,UPDATE,DELETE,TRUNCATE') or has_table_privilege(role_name,'mira.'||tablename,'SELECT'))) unsafe_grants
 from mira.products;
 begin;
 do $$ begin
@@ -34,5 +34,23 @@ do $$ begin
  raise exception 'logs visible';
  exception when insufficient_privilege then null; end;
 end $$;
-select count(*) visible,bool_and(is_demo) marked from public.mira_catalog;
+reset role;
+do $$ declare client text;
+begin
+ foreach client in array array['anon','authenticated'] loop
+  if has_schema_privilege(client,'mira','usage')
+   or has_table_privilege(client,'mira.products','select')
+   or has_table_privilege(client,'mira.categories','select')
+   or has_table_privilege(client,'public.mira_catalog','select')
+   or exists(select from pg_proc where pronamespace='public'::regnamespace
+    and proname in ('mira_web','mira_private','mira_owner') and has_function_privilege(client,oid,'execute'))
+  then raise exception 'unexpected access for %',client; end if;
+ end loop;
+ begin
+  perform public.mira_private(gen_random_uuid(),gen_random_uuid(),'main');
+  raise exception 'invalid session accepted';
+ exception when sqlstate 'PT403' then null;
+ end;
+end $$;
+select 'private access checks passed' as status;
 rollback;
