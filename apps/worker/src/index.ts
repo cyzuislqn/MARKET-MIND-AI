@@ -84,8 +84,11 @@ Deno.serve(async req=>{
   const x=token?uuid(await sign('shop:'+u+':'+token)):null,y=token?uuid(await sign('control:'+u+':'+token)):null
   const raw=(op:string,p:object={})=>db('mira_private',{u,s,op,p,x,y})
   const rpc=async(op:string,p:object={})=>(await raw(op,p)).json()
-  const gemini=Deno.env.get('GEMINI_API_KEY'),model=Deno.env.get('GEMINI_MODEL')||'gemini-3.1-flash-lite'
+  const gemini=Deno.env.get('GEMINI_API_KEY')?.trim()
+  const configured=Deno.env.get('GEMINI_MODEL')?.trim()||'gemini-3.1-flash-lite'
+  const model=configured.replace(/^models[/]/,'')
   const ready=!!gemini&&/^gemini-[a-z0-9.-]+$/.test(model)
+  if(op==='list'&&!ready)console.warn(!gemini?'mira_config_key_missing':'mira_config_model_invalid')
   if(op==='list')return send(200,{...await rpc('list'),ready,model:ready?model:null})
   if(op==='ask'){
    if(!ready)throw fail(503)
