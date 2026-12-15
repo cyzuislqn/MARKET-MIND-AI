@@ -42,3 +42,15 @@ test('agent protocol with local stub only, no provider call',async()=>{
  assert.equal(events.at(-1).done,true);assert.equal(ops.filter(x=>x==='meter').length,2)
 })
 test('no key, no provider calls',async()=>assert.rejects(analyze({input:{}}),{status:503}))
+
+test('totals cover all matching products before sorting and limiting, in cents',()=>{
+ const catalog=['A','B','C'].map(sku=>({...item,sku}))
+ const rows=catalog.map(({sku},i)=>({...ctx.data.days[0].rows[0],sku,stock:i,contribution:[-0.1,-0.2,1][i]}))
+ const data={catalog,days:[{day:period.to,rows}],supplies:[]}
+ const run=(name,args)=>execute(name,{limit:1,...args},{...ctx,data,period:{from:period.to,to:period.to}})
+ const loss=run('get_loss_making_products')
+ assert.equal(loss.data[0].sku,'B')
+ assert.deepEqual(loss.totals,{matchedProducts:2,shownProducts:1,contributionRub:-0.3})
+ assert.deepEqual(run('get_loss_making_products',{sku:'C'}).totals,{matchedProducts:0,shownProducts:0,contributionRub:0})
+ assert.deepEqual(run('get_stockout_risks').totals,{matchedProducts:3,shownProducts:1,zeroStock:1})
+})
