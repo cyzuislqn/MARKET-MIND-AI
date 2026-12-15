@@ -2,7 +2,7 @@ import {aggregate,range,shift,span,ratio} from '../../web/src/model.js'
 export const tools={
 get_business_summary:'Показатели компании',get_daily_metrics:'Динамика по дням',compare_periods:'Сравнение с предыдущим равным периодом',detect_anomalies:'Изменения от 15% при ненулевой базе',
 get_profit_and_loss:'Отчёт о прибылях и убытках',get_expense_breakdown:'Состав расходов',get_profitability:'Операционная и маржинальная рентабельность',analyze_profit_decline:'Вклад факторов в изменение прибыли, товары и категории',
-get_product_analytics:'Показатели товаров',get_top_products:'Лидеры маржинальной прибыли',get_loss_making_products:'Товары с отрицательной маржинальной прибылью',get_category_analytics:'Итоги категорий',
+get_product_analytics:'Показатели товаров',get_top_products:'Лидеры маржинальной прибыли',get_loss_making_products:'Товары с отрицательной маржинальной прибылью. Бери итог по всем позициям из totals, не суммируй строки',get_category_analytics:'Итоги категорий',
 get_advertising_metrics:'Расходы и отдача рекламы',get_campaign_analytics:'Итоги рекламных кампаний',get_inefficient_campaigns:'Кампании с ROAS ниже 1 при ненулевых расходах',
 get_inventory:'Запасы и капитал',get_stockout_risks:'Дефицит или нехватка до поставки',get_overstock_products:'Запас больше 45 дней',forecast_inventory:'Прогноз по отгрузкам за 14 дней',get_supplies:'Поставки, заказанные за период или в пути',
 get_sales:'Заказы и реализация',get_conversion_metrics:'Заказы к просмотрам',get_returns:'Фактические возвраты по дате события',get_sales_forecast:'Базовый прогноз заказов на 7 дней без тренда',
@@ -89,6 +89,13 @@ export function execute(name,args,ctx){
   if(name==='get_overstock_products')rows=rows.filter(i=>i.left>45)
   if(name==='get_loss_making_products')rows=rows.filter(i=>i.contribution<0)
   rows.sort((a,b)=>inventory?b.capital-a.capital:name==='get_loss_making_products'?a.contribution-b.contribution:b.contribution-a.contribution)
-  return out(rows.slice(0,limit).map(i=>inventory?i:pick(i,'sku name campaign category orders bought returned revenue contribution margin ads adShare stock')))
+  const totals={
+   matchedProducts:rows.length,
+   shownProducts:Math.min(limit,rows.length),
+   ...(inventory?{zeroStock:rows.filter(i=>i.stock===0).length}:{
+    contributionRub:rows.reduce((sum,i)=>sum+Math.round(i.contribution*100),0)/100
+   })
+  }
+  return {...out(rows.slice(0,limit).map(i=>inventory?i:pick(i,'sku name campaign category orders bought returned revenue contribution margin ads adShare stock'))),totals}
  }}
 }
