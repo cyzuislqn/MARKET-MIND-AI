@@ -54,3 +54,14 @@ test('totals cover all matching products before sorting and limiting, in cents',
  assert.deepEqual(run('get_loss_making_products',{sku:'C'}).totals,{matchedProducts:0,shownProducts:0,contributionRub:0})
  assert.deepEqual(run('get_stockout_risks').totals,{matchedProducts:3,shownProducts:1,zeroStock:1})
 })
+
+test('compare_periods distinguishes unit prices and demand, with no division by zero',()=>{
+ const {current,previous}=execute('compare_periods',{},ctx).data
+ assert.equal(current.avgOrderPrice,100)
+ assert.equal(previous.cogsPerNetUnit,20)
+ assert.equal(current.cpc,20)
+ assert.equal(previous.cpc,10)
+ const empty={...ctx,data:{...ctx.data,days:ctx.data.days.map(d=>({...d,rows:[]}))}}
+ const m=execute('compare_periods',{},empty).data.current
+ for(const k of ['avgOrderPrice','cogsPerNetUnit','deliveryPerShipped','cpc'])assert.equal(m[k],null)
+})
