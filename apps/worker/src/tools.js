@@ -63,7 +63,12 @@ export function execute(name,args,ctx){
  case 'get_profit_and_loss':return out(pick(a,pnl))
  case 'get_expense_breakdown':return out(pick(a,expense))
  case 'get_profitability':return out({contribution:a.contribution,margin:a.margin,profit:a.profit,operatingMargin:a.profit==null?null:ratio(a.profit,a.revenue)})
- case 'compare_periods':return out({current:pick(a,main),previous:b?pick(b,main):null})
+ case 'compare_periods':{
+  const metrics=v=>({...pick(v,main+' lost clicks cpc'),avgOrderPrice:v.avg,
+   cogsPerNetUnit:v.bought>v.returned?ratio(v.cogs,v.bought-v.returned):null,
+   deliveryPerShipped:ratio(v.delivery,v.shipped)})
+  return out({current:metrics(a),previous:b?metrics(b):null})
+ }
  case 'detect_anomalies':check(b);return out(main.split(' ').filter(k=>b[k]&&Math.abs((a[k]-b[k])/b[k])>=.15).map(k=>({metric:k,current:a[k],previous:b[k]})))
  case 'analyze_profit_decline':{
   check(b&&!filtered)
